@@ -84,7 +84,7 @@ class CropService extends AbstractService
         $cropCommand = $focusWidth . 'x' . $focusHeight . '+' . $sourceX . '+' . $sourceY;
         $command = CommandUtility::imageMagickCommand(
             'convert',
-            '-quality ' . $quality . ' ' . $absoluteImageName . ' -crop ' . $cropCommand . '  +repage ' . $absoluteTempImageName
+            '-quality ' . $quality . ' ' . $absoluteImageName . ' +repage -crop ' . $cropCommand . '  +repage ' . $absoluteTempImageName
         );
         CommandUtility::exec($command, $out);
     }
