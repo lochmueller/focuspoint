@@ -17,6 +17,7 @@ use TYPO3\CMS\Core\Resource\FileInterface;
 use TYPO3\CMS\Core\Resource\FileReference as CoreFileReference;
 use TYPO3\CMS\Core\Resource\Folder;
 use TYPO3\CMS\Core\Resource\ResourceFactory;
+use TYPO3\CMS\Core\Type\File\ImageInfo;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\MathUtility;
 use TYPO3\CMS\Core\Utility\PathUtility;
@@ -164,9 +165,10 @@ class FocusCropService extends AbstractService
             GeneralUtility::mkdir_deep($absoluteTempImageFolder);
         }
 
-        $imageSizeInformation = getimagesize($absoluteImageName);
-        $width = $imageSizeInformation[0];
-        $height = $imageSizeInformation[1];
+        // ImageMagick/GraphicsMagick auto-orient the image, so use the dimensions after the EXIF orientation
+        $imageInfo = GeneralUtility::makeInstance(ImageInfo::class, $absoluteImageName);
+        $width = $imageInfo->getWidth();
+        $height = $imageInfo->getHeight();
 
         // dimensions
         /** @var DimensionService $dimensionService */
@@ -241,12 +243,26 @@ class FocusCropService extends AbstractService
             '/[^0-9a-z-]/',
             '-',
             $ratio
-        ) . '-' . $focusPointX . '-' . $focusPointY . '.' . PathUtility::pathinfo(
+        ) . '-' . $focusPointX . '-' . $focusPointY . ($this->isRotatedByExifOrientation($absoluteImageName) ? '-oriented' : '') . '.' . PathUtility::pathinfo(
             $absoluteImageName,
             PATHINFO_EXTENSION
         );
 
         return preg_replace('/--+/', '-', $name);
+    }
+
+    /**
+     * EXIF orientation 5-8 swaps width and height, see ImageInfo::getExifAwareImageSize().
+     */
+    protected function isRotatedByExifOrientation(string $absoluteImageName): bool
+    {
+        if (!\function_exists('exif_read_data')) {
+            return false;
+        }
+        $exif = @exif_read_data($absoluteImageName);
+        $orientation = (int) ($exif['Orientation'] ?? 0);
+
+        return $orientation >= 5 && $orientation <= 8;
     }
 
     /**

@@ -6,6 +6,7 @@ namespace HDNET\Focuspoint\Service;
 
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Imaging\GraphicalFunctions;
+use TYPO3\CMS\Core\Type\File\ImageInfo;
 use TYPO3\CMS\Core\Utility\CommandUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\MathUtility;
@@ -83,7 +84,7 @@ class CropService extends AbstractService
         $cropCommand = $focusWidth . 'x' . $focusHeight . '+' . $sourceX . '+' . $sourceY;
         $command = CommandUtility::imageMagickCommand(
             'convert',
-            '-quality ' . $quality . ' ' . $absoluteImageName . ' -crop ' . $cropCommand . '  +repage ' . $absoluteTempImageName
+            '-quality ' . $quality . ' ' . $absoluteImageName . ' +repage -crop ' . $cropCommand . '  +repage ' . $absoluteTempImageName
         );
         CommandUtility::exec($command, $out);
     }
@@ -104,7 +105,9 @@ class CropService extends AbstractService
         if (file_exists($absoluteTempImageName)) {
             return;
         }
-        $size = getimagesize($absoluteImageName);
+        // The IMAGE object is auto-oriented, so use the dimensions after the EXIF orientation
+        $imageInfo = GeneralUtility::makeInstance(ImageInfo::class, $absoluteImageName);
+        $size = [$imageInfo->getWidth(), $imageInfo->getHeight()];
         $relativeImagePath = rtrim(PathUtility::getRelativePath(
             GeneralUtility::getIndpEnv('TYPO3_DOCUMENT_ROOT'),
             $absoluteImageName
